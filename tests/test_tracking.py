@@ -18,4 +18,6 @@ def test_tracked_model_applies_the_training_standardizer() -> None:
     scaler = Standardizer.fit(features[train])
     model = IrisMLP().eval()
     wrapped = StandardizedMLP(model, scaler)
-    torch.testing.assert_close(wrapped(features[val]), model(scaler.transform(features[val])))
+    torch.testing.assert_close(
+        wrapped(features[val]), model(scaler.transform(features[val]))
+    )

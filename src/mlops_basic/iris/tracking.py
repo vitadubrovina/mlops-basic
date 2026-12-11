@@ -44,22 +44,30 @@ def prepare_splits() -> tuple[Tensor, Tensor, list[int], list[int], list[int]]:
     features = torch.as_tensor(data, dtype=torch.float32)
     targets = torch.as_tensor(labels, dtype=torch.long)
     train_val, test = train_test_split(
-        list(range(len(targets))), test_size=0.2, random_state=SPLIT_SEED,
+        list(range(len(targets))),
+        test_size=0.2,
+        random_state=SPLIT_SEED,
         stratify=targets.tolist(),
     )
     train, val = train_test_split(
-        train_val, test_size=0.25, random_state=SPLIT_SEED,
+        train_val,
+        test_size=0.25,
+        random_state=SPLIT_SEED,
         stratify=targets[train_val].tolist(),
     )
     return features, targets, train, val, test
 
 
 def loader(
-    features: Tensor, targets: Tensor, indices: list[int], batch_size: int,
+    features: Tensor,
+    targets: Tensor,
+    indices: list[int],
+    batch_size: int,
     seed: int | None = None,
 ) -> IrisLoader:
     return DataLoader(
-        IrisDataset(features[indices], targets[indices]), batch_size=batch_size,
+        IrisDataset(features[indices], targets[indices]),
+        batch_size=batch_size,
         shuffle=seed is not None,
         generator=torch.Generator().manual_seed(seed) if seed is not None else None,
     )
@@ -84,19 +92,33 @@ def tracked_train(args: argparse.Namespace) -> None:
     output.mkdir(parents=True, exist_ok=True)
     mlflow.set_experiment(args.experiment)
     with mlflow.start_run(run_name=args.name) as run:
-        mlflow.set_tags({"git_commit": commit, "data_sha256": data_hash,
-                         "split_sha256": split_hash})
-        mlflow.log_params({
-            key: getattr(args, key)
-            for key in ("epochs", "batch_size", "learning_rate", "hidden_size", "seed")
-        } | {"split_seed": SPLIT_SEED})
+        mlflow.set_tags(
+            {"git_commit": commit, "data_sha256": data_hash, "split_sha256": split_hash}
+        )
+        mlflow.log_params(
+            {
+                key: getattr(args, key)
+                for key in (
+                    "epochs",
+                    "batch_size",
+                    "learning_rate",
+                    "hidden_size",
+                    "seed",
+                )
+            }
+            | {"split_seed": SPLIT_SEED}
+        )
         history: list[dict[str, float]] = []
         for epoch in range(1, args.epochs + 1):
             train_epoch(model, batches, optimizer)
             train_loss, train_accuracy = evaluate(model, train_eval)
             val_loss, val_accuracy = evaluate(model, validation)
-            metrics = {"train_loss": train_loss, "train_accuracy": train_accuracy,
-                       "val_loss": val_loss, "val_accuracy": val_accuracy}
+            metrics = {
+                "train_loss": train_loss,
+                "train_accuracy": train_accuracy,
+                "val_loss": val_loss,
+                "val_accuracy": val_accuracy,
+            }
             mlflow.log_metrics(metrics, step=epoch)
             history.append(metrics)
         save_checkpoint(output / "checkpoint.pt", model, scaler)
@@ -105,7 +127,8 @@ def tracked_train(args: argparse.Namespace) -> None:
         mlflow.log_artifact(str(output / "checkpoint.pt"))
         log_chart(history)
         info = mlflow.pytorch.log_model(
-            StandardizedMLP(model, scaler).eval(), name="iris",
+            StandardizedMLP(model, scaler).eval(),
+            name="iris",
             input_example=features[:1].numpy(),
             pip_requirements=[f"torch=={torch.__version__}", "cloudpickle"],
         )
@@ -122,8 +145,11 @@ def log_chart(history: list[dict[str, float]]) -> None:
     figure, axes = plt.subplots(1, 2, figsize=(9, 3))
     for axis, metric in zip(axes, ("loss", "accuracy"), strict=True):
         for split in ("train", "val"):
-            axis.plot(range(1, len(history) + 1),
-                      [epoch[f"{split}_{metric}"] for epoch in history], label=split)
+            axis.plot(
+                range(1, len(history) + 1),
+                [epoch[f"{split}_{metric}"] for epoch in history],
+                label=split,
+            )
         axis.set(xlabel="Epoch", ylabel=metric)
         axis.legend()
     figure.tight_layout()
@@ -137,7 +163,8 @@ def ranked_runs(experiment_name: str) -> list[Run]:
     if experiment is None:
         raise ValueError(f"Unknown experiment: {experiment_name}")
     runs = client.search_runs(
-        [experiment.experiment_id], filter_string="attributes.status = 'FINISHED'",
+        [experiment.experiment_id],
+        filter_string="attributes.status = 'FINISHED'",
         order_by=["metrics.val_accuracy DESC", "metrics.val_loss ASC"],
     )
     ranked = [run for run in runs if run.data.tags.get("model_uri")]
@@ -149,15 +176,28 @@ def ranked_runs(experiment_name: str) -> list[Run]:
 def compare(experiment: str) -> None:
     runs = ranked_runs(experiment)
     for run in runs:
-        print(json.dumps({"name": run.info.run_name, "run_id": run.info.run_id,
-                          "params": run.data.params, "metrics": run.data.metrics}))
+        print(
+            json.dumps(
+                {
+                    "name": run.info.run_name,
+                    "run_id": run.info.run_id,
+                    "params": run.data.params,
+                    "metrics": run.data.metrics,
+                }
+            )
+        )
     champion = runs[0]
-    model = mlflow.pytorch.load_model(champion.data.tags["model_uri"], map_location="cpu")
+    model = mlflow.pytorch.load_model(
+        champion.data.tags["model_uri"], map_location="cpu"
+    )
     features, targets, _, _, test = prepare_splits()
     # Модель уже содержит стандартизацию, поэтому подаём исходные признаки.
     loss, score = evaluate(model, loader(features, targets, test, 30))
-    print(json.dumps({"best": champion.info.run_name, "test_loss": loss,
-                      "test_accuracy": score}))
+    print(
+        json.dumps(
+            {"best": champion.info.run_name, "test_loss": loss, "test_accuracy": score}
+        )
+    )
 
 
 def main() -> None:
