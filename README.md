@@ -1,4 +1,4 @@
-# MLOps Basics — ДЗ №1–9
+# MLOps Basics — ДЗ №1–10
 
 - ДЗ №1. Публичный репозиторий с Python-проектом `mlops-basic`,
   структурой `src` и зависимостями, зафиксированными в `uv.lock`.
@@ -232,6 +232,84 @@ Validation accuracy составила 93,33%, validation loss — 0,2370.
 После пересоздания контейнеров сохранились SHA-256 файла ONNX, тот же
 запуск в SQLite и артефакты MLflow. В dev-режиме изменение времени записи
 `api.py` вызвало autoreload, после которого HTTP-предсказания прошли.
+
+## ДЗ №10. Kubernetes в kind
+
+Остановите Compose командой `docker compose -p iris-hw9 down`.
+Именованные тома понадобятся для сборки двух версий модели. Создайте
+один кластер `iris-lab`. Хранилище для следующего задания находится
+в игнорируемой папке репозитория.
+
+```powershell
+$work = Join-Path (Get-Location) 'artifacts/kind'
+$storage = (Join-Path $work 'storage').Replace('\', '/')
+$env:TEMP = Join-Path $work 'tmp'
+$env:TMP = $env:TEMP
+$env:KUBECONFIG = Join-Path $work 'kubeconfig'
+New-Item -ItemType Directory -Force $work,$storage,$env:TEMP | Out-Null
+@"
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraMounts:
+      - hostPath: '$storage'
+        containerPath: /var/local/iris
+"@ | Set-Content -Encoding utf8 "$work/cluster.yaml"
+kind create cluster --name iris-lab --image kindest/node:v1.37.0 --config "$work/cluster.yaml" --kubeconfig $env:KUBECONFIG
+```
+
+Для v1 используйте ONNX после отдельного Docker-обучения из ДЗ №8,
+для v2 — ONNX из тома Compose. При необходимости подставьте имена
+своих томов. Базовый образ инференса собирается по инструкциям ДЗ №8.
+
+```powershell
+$sources = @{v1='mlops-iris-model'; v2='iris-hw9_models'}
+foreach ($version in 'v1','v2') {
+    $dir = Join-Path $work "models/$version"
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    docker run --rm --user 0:0 --entrypoint python -v "$($sources[$version]):/models:ro" --mount "type=bind,source=$dir,target=/out" mlops-iris-inference:local -c "from shutil import copyfile; copyfile('/models/iris.onnx','/out/iris.onnx')"
+    docker build -f k8s/Dockerfile.model -t "mlops-iris-kind:$version" $dir
+}
+kind load docker-image mlops-iris-kind:v1 mlops-iris-kind:v2 --name iris-lab
+kubectl apply -f k8s/iris.yaml
+kubectl rollout status deployment/iris
+kubectl run iris-client --image=mlops-iris-kind:v1 --image-pull-policy=Never --restart=Never --command -- python -c "import time; time.sleep(36000)"
+kubectl wait pod/iris-client --for=condition=Ready
+kubectl exec iris-client -- python -c "from urllib.request import urlopen; print(urlopen('http://iris/health').read())"
+kubectl delete pod (kubectl get pod -l app=iris -o jsonpath='{.items[0].metadata.name}')
+kubectl scale deployment/iris --replicas=5
+kubectl rollout status deployment/iris
+```
+
+В отдельном терминале с тем же `KUBECONFIG` запустите
+`Get-Content -Raw k8s/rollout_probe.py | kubectl exec -i iris-client -- python -u -`.
+После `PROBE_STARTED` выполните команды обновления и отката.
+Клиент обращается к ClusterIP из отдельного Pod, поэтому запросы
+распределяются через Service.
+
+```powershell
+kubectl set image deployment/iris inference=mlops-iris-kind:v2
+kubectl rollout status deployment/iris
+kubectl exec iris-client -- touch /tmp/rollout-complete
+kubectl get pods -l app=iris -o wide
+kubectl rollout undo deployment/iris
+kubectl rollout status deployment/iris
+```
+
+На одном узле Kubernetes v1.37.0 при локальном запуске API вернул HTTP 200
+и классы 0 и 2. Удалённый Pod был заменён, затем число готовых реплик
+выросло с 3 до 5. При переходе на v2 с `maxUnavailable: 0` через Service
+прошло 408 запросов, один завершился ошибкой. После обновления были
+готовы 5 Pod с v2, после rollback — 5 с v1. Контрольные суммы ONNX
+в Pod различались между версиями. После отката Service снова вернул
+HTTP 200 и классы 0 и 2.
+
+Чтобы приостановить работу кластера, выполните
+`docker stop iris-lab-control-plane`. Для продолжения используйте
+`docker start iris-lab-control-plane`. Команда `kind delete cluster --name iris-lab`
+удаляет ресурсы и данные самого кластера. Перед удалением сохраните нужные
+данные. Папка `artifacts/kind/storage` на хосте и тома Compose сохраняются.
 
 ## Проверки
 
