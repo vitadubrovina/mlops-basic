@@ -32,8 +32,8 @@ stages:
       size: 96
     - path: src/mlops_basic/amount_of_substance.py
       hash: md5
-      md5: 277a91d578693f232e94d0f6eaef013d
-      size: 1293
+      md5: 43f82a5bec7612d77e7272c27ff0da8e
+      size: 1262
     - path: src/mlops_basic/chem_pipeline/calculate.py
       hash: md5
       md5: 241ef226cc843a53c3dd229d3bd0b971
@@ -44,8 +44,8 @@ stages:
       size: 722
     - path: src/mlops_basic/molar_concentration.py
       hash: md5
-      md5: f562714b3295a5154022da310c7ca868
-      size: 1245
+      md5: 88063b6b22dc49ff9e072b8367550593
+      size: 1216
     outs:
     - path: data/processed/calculated.csv
       hash: md5
