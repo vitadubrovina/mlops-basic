@@ -1,4 +1,4 @@
-# MLOps Basics — ДЗ №1–5
+# MLOps Basics — ДЗ №1–6
 
 - ДЗ №1. Публичный репозиторий с Python-проектом `mlops-basic`,
   структурой `src` и зависимостями, зафиксированными в `uv.lock`.
@@ -31,9 +31,9 @@ uv run --locked python -m mlops_basic.molar_concentration 2 0.5  # 4 моль/л
 ```bash
 uv sync --locked
 uv run --locked python -m mlops_basic.chem_pipeline.generate
-uv run --locked dvc repro
-uv run --locked dvc dag
-uv run --locked dvc status
+uv run --locked dvc repro summarize
+uv run --locked dvc dag summarize
+uv run --locked dvc status summarize
 ```
 
 Для обмена DVC-объектами создайте папку `mlops-basic-dvc-remote` рядом с
@@ -86,7 +86,7 @@ uv run --locked python -m mlops_basic.iris.train --epochs 80 --batch-size 16 --l
 Команда ниже проверяет порог покрытия в 90%.
 
 ```bash
-uv run --locked pytest --cov=mlops_basic.iris --cov-report=term-missing --cov-fail-under=90
+uv run --locked pytest --cov=mlops_basic.iris.data --cov=mlops_basic.iris.model --cov=mlops_basic.iris.train --cov-report=term-missing --cov-fail-under=90
 ```
 
 ## ДЗ №5. MLflow
@@ -122,6 +122,34 @@ uv run --locked python -m mlops_basic.iris.tracking --compare
 
 По accuracy на validation выбран `fast`. На отложенном test он получил 90,00%
 accuracy и loss 0,1723. При равной accuracy используется меньший validation loss.
+
+## ДЗ №6. DVC Experiments
+
+При работающем MLflow из ДЗ №5 запустите три конфигурации и примените
+лучшую по validation accuracy. Параметры находятся в `params.yaml`.
+
+```powershell
+uv run --locked dvc exp run profile_iris -n seq-short -S iris.epochs=7 -S iris.learning_rate=0.005 -S iris.hidden_size=8
+uv run --locked dvc exp run profile_iris -n seq-base -S iris.epochs=20 -S iris.learning_rate=0.01 -S iris.hidden_size=16
+uv run --locked dvc exp run profile_iris -n seq-fast -S iris.epochs=35 -S iris.learning_rate=0.02 -S iris.hidden_size=16
+uv run --locked dvc exp show --no-pager
+uv run --locked dvc exp apply seq-fast
+```
+
+В Windows фоновый воркер не запустился. В переднем плане он принял
+три задачи, но DVC завершил их с `UnicodeEncodeError`, копируя локальный
+remote с кириллическим путём. Поэтому эксперименты выполнены последовательно.
+
+| Эксперимент | Validation accuracy | Validation loss | мс/батч | Аллокации, байт |
+|---|---:|---:|---:|---:|
+| seq-short | 80,00% | 0,6017 | 0,1080 | 3240 |
+| seq-base | 90,00% | 0,2003 | 0,1025 | 5160 |
+| seq-fast | 93,33% | 0,2370 | 0,1057 | 5160 |
+
+Время усреднено по 100 CPU-прогонам батча из 30 объектов. Память —
+сумма положительных собственных аллокаций CPU-операторов за батч.
+У `seq-fast` в Chrome Trace 42 события. Для Perfetto используйте
+`artifacts/dvc/profile/trace.json`. MLflow хранит запуски в `iris-dvc`.
 
 ## Проверки
 

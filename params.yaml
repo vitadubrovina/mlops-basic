@@ -3,8 +3,8 @@ filter:
 summary:
   decimal_places: 4
 iris:
-  epochs: 20
+  epochs: 35
   batch_size: 16
-  learning_rate: 0.01
+  learning_rate: 0.02
   hidden_size: 16
   seed: 42
