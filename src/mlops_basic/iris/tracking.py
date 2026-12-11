@@ -136,6 +136,7 @@ def tracked_train(args: argparse.Namespace) -> None:
         mlflow.set_tag("model_uri", info.model_uri)
         result = history[-1] | {"run_id": run.info.run_id, "model_uri": info.model_uri}
         (output / "run.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+        (output / "metrics.json").write_text(json.dumps(history[-1]), encoding="utf-8")
         print(json.dumps(result))
 
 

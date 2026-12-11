@@ -2,3 +2,9 @@ filter:
   min_mass_g: 9
 summary:
   decimal_places: 4
+iris:
+  epochs: 20
+  batch_size: 16
+  learning_rate: 0.01
+  hidden_size: 16
+  seed: 42

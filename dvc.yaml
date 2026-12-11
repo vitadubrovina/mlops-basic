@@ -30,3 +30,35 @@ stages:
     metrics:
       - metrics/chemistry.json:
           cache: false
+  train_iris:
+    cmd: >-
+      uv run --locked python -m mlops_basic.iris.tracking
+      --experiment iris-dvc --name dvc
+      --epochs ${iris.epochs} --batch-size ${iris.batch_size}
+      --learning-rate ${iris.learning_rate} --hidden-size ${iris.hidden_size}
+      --seed ${iris.seed} --output artifacts/dvc/train
+    deps:
+      - src/mlops_basic/iris/tracking.py
+      - src/mlops_basic/iris/train.py
+      - src/mlops_basic/iris/data.py
+      - src/mlops_basic/iris/model.py
+      - uv.lock
+    params:
+      - iris
+    outs:
+      - artifacts/dvc/train/checkpoint.pt
+      - artifacts/dvc/train/run.json
+    metrics:
+      - artifacts/dvc/train/metrics.json
+  profile_iris:
+    cmd: uv run --locked python -m mlops_basic.iris.profile
+    deps:
+      - artifacts/dvc/train/checkpoint.pt
+      - src/mlops_basic/iris/profile.py
+      - src/mlops_basic/iris/tracking.py
+      - src/mlops_basic/iris/model.py
+      - src/mlops_basic/iris/data.py
+    outs:
+      - artifacts/dvc/profile/trace.json
+    metrics:
+      - artifacts/dvc/profile/metrics.json
