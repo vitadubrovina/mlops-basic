@@ -21,9 +21,9 @@ services:
       - --artifacts-destination
       - /mlflow/artifacts
       - --allowed-hosts
-      - "mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1,127.0.0.1:5000"
+      - "mlflow,mlflow:5000,localhost,localhost:5001,127.0.0.1,127.0.0.1:5000,127.0.0.1:5001"
     ports:
-      - "127.0.0.1:5000:5000"
+      - "127.0.0.1:5001:5000"
     volumes:
       - tracking:/mlflow
     healthcheck:

@@ -1,4 +1,4 @@
-# MLOps Basics — ДЗ №1–8
+# MLOps Basics — ДЗ №1–9
 
 - ДЗ №1. Публичный репозиторий с Python-проектом `mlops-basic`,
   структурой `src` и зависимостями, зафиксированными в `uv.lock`.
@@ -198,6 +198,37 @@ Invoke-RestMethod http://127.0.0.1:8000/predict -Method Post -ContentType applic
 В изолированном окружении `serve` HTTP-запросы вернули `ok` и классы
 0 и 2. Сборка, размеры образов и повторная сборка с кешем требуют
 запущенного Docker Engine.
+
+## ДЗ №9. Docker Compose
+
+Compose запускает MLflow, ждёт его готовности, выполняет обучение и
+запускает инференс после успешного выхода обучения. Внутри сети обучение
+обращается к `http://mlflow:5000`. Том `tracking` хранит SQLite и артефакты,
+а `models` передаёт модель в инференс с доступом на чтение.
+
+```powershell
+$env:MLFLOW_GIT_COMMIT = git rev-parse HEAD
+docker compose up --build -d
+docker compose ps -a
+Invoke-RestMethod http://127.0.0.1:8000/health
+Invoke-RestMethod http://127.0.0.1:8000/predict -Method Post -ContentType application/json -Body '{"features":[5.1,3.5,1.4,0.2]}'
+docker compose up -d --wait --force-recreate --no-deps inference
+Invoke-RestMethod http://127.0.0.1:8000/predict -Method Post -ContentType application/json -Body '{"features":[5.1,3.5,1.4,0.2]}'
+```
+
+Для разработки используйте overlay с autoreload:
+
+```powershell
+docker compose -f compose.yaml -f compose.dev.yaml up --build -d
+```
+
+В [MLflow Compose](http://127.0.0.1:5001) результаты обучения появятся в `iris-compose`.
+`docker compose down` остановит сервисы и сохранит именованные тома.
+Порядок запуска и тома проверены статически. Вне Docker обучение создало
+ONNX, записало запуск в SQLite и отправило чекпойнт в MLflow.
+Validation accuracy составила 93,33%, validation loss — 0,2370.
+Запуск Compose и проверка
+пересоздания контейнера требуют запущенного Docker Engine.
 
 ## Проверки
 
