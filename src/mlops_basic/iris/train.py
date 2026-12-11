@@ -4,7 +4,7 @@ from math import isfinite
 from pathlib import Path
 
 import torch
-from torch import Tensor
+from torch import Tensor, nn
 from torch.nn.functional import cross_entropy
 from torch.optim import Adam, Optimizer
 
@@ -38,7 +38,7 @@ def train_epoch(model: IrisMLP, loader: IrisLoader, optimizer: Optimizer) -> flo
 
 
 @torch.no_grad()
-def evaluate(model: IrisMLP, loader: IrisLoader) -> tuple[float, float]:
+def evaluate(model: nn.Module, loader: IrisLoader) -> tuple[float, float]:
     model.eval()
     total_loss, total_accuracy, total_samples = 0.0, 0.0, 0
     for features, targets in loader:

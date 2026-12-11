@@ -1,4 +1,4 @@
-# MLOps Basics — ДЗ №1–4
+# MLOps Basics — ДЗ №1–5
 
 - ДЗ №1. Публичный репозиторий с Python-проектом `mlops-basic`,
   структурой `src` и зависимостями, зафиксированными в `uv.lock`.
@@ -88,6 +88,40 @@ uv run --locked python -m mlops_basic.iris.train --epochs 80 --batch-size 16 --l
 ```bash
 uv run --locked pytest --cov=mlops_basic.iris --cov-report=term-missing --cov-fail-under=90
 ```
+
+## ДЗ №5. MLflow
+
+В первом терминале запустите сервер. SQLite и артефакты хранятся в `artifacts/`.
+
+```powershell
+uv sync --locked
+New-Item -ItemType Directory -Force artifacts/mlflow
+uv run --locked mlflow server --host 127.0.0.1 --port 5000 --workers 1 --backend-store-uri sqlite:///artifacts/mlflow/tracking.db --artifacts-destination artifacts/mlflow/store
+```
+
+Во втором терминале выполните сравнение на фиксированном разбиении 90/30/30.
+
+```powershell
+$env:MLFLOW_TRACKING_URI = 'http://127.0.0.1:5000'
+uv run --locked python -m mlops_basic.iris.tracking --name short --epochs 7 --learning-rate 0.005 --hidden-size 8
+uv run --locked python -m mlops_basic.iris.tracking --name baseline --epochs 20
+uv run --locked python -m mlops_basic.iris.tracking --name fast --epochs 35 --learning-rate 0.02
+uv run --locked python -m mlops_basic.iris.tracking --compare
+```
+
+В [MLflow](http://127.0.0.1:5000) откройте `iris-validation`, отметьте три
+запуска и нажмите **Compare**. В каждом запуске доступны параметры, метрики
+по эпохам, график, модель со стандартизацией и хеши данных и разбиения
+вместе с SHA коммита.
+
+| Запуск | Validation accuracy | Validation loss |
+|---|---:|---:|
+| short | 80,00% | 0,6017 |
+| baseline | 90,00% | 0,2003 |
+| fast | 93,33% | 0,2370 |
+
+По accuracy на validation выбран `fast`. На отложенном test он получил 90,00%
+accuracy и loss 0,1723. При равной accuracy используется меньший validation loss.
 
 ## Проверки
 
