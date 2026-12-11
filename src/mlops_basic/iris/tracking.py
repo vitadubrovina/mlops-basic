@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import subprocess
+from os import getenv
 from pathlib import Path
 
 import matplotlib
@@ -83,7 +84,10 @@ def tracked_train(args: argparse.Namespace) -> None:
     validation = loader(scaled, targets, val, args.batch_size)
     model = IrisMLP(args.hidden_size)
     optimizer = Adam(model.parameters(), lr=args.learning_rate)
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    commit = (
+        getenv("MLFLOW_GIT_COMMIT")
+        or subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    )
     data_hash = hashlib.sha256(
         json.dumps([features.tolist(), targets.tolist()]).encode()
     ).hexdigest()
