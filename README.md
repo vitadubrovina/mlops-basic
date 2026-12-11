@@ -193,11 +193,13 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 Invoke-RestMethod http://127.0.0.1:8000/predict -Method Post -ContentType application/json -Body '{"features":[5.1,3.5,1.4,0.2]}'
 ```
 
-На Windows вне Docker проверена та же точка входа обучения. Test accuracy
-составила 96,67%, а максимальное расхождение ONNX и PyTorch — 1,91×10⁻⁶.
-В изолированном окружении `serve` HTTP-запросы вернули `ok` и классы
-0 и 2. Сборка, размеры образов и повторная сборка с кешем требуют
-запущенного Docker Engine.
+Оба образа собраны на Docker Engine 29.10.1 (`desktop-linux`).
+`docker image inspect` показал 2 242 613 207 байт для обучения и
+380 279 292 байта для инференса. При повторной сборке BuildKit отметил
+`CACHED` для 11 шагов обучения и 9 шагов инференса, включая установку uv-зависимостей.
+В контейнере обучение создало `/models/iris.onnx` с test accuracy 96,67%.
+HTTP вернул `ok` и классы 0 и 2. В образе инференса проверено отсутствие
+PyTorch, MLflow, scikit-learn, matplotlib и пакета `onnx`.
 
 ## ДЗ №9. Docker Compose
 
