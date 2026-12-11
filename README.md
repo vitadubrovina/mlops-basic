@@ -1,4 +1,4 @@
-# MLOps Basics — ДЗ №1–6
+# MLOps Basics — ДЗ №1–7
 
 - ДЗ №1. Публичный репозиторий с Python-проектом `mlops-basic`,
   структурой `src` и зависимостями, зафиксированными в `uv.lock`.
@@ -150,6 +150,27 @@ remote с кириллическим путём. Поэтому эксперим
 сумма положительных собственных аллокаций CPU-операторов за батч.
 У `seq-fast` в Chrome Trace 42 события. Для Perfetto используйте
 `artifacts/dvc/profile/trace.json`. MLflow хранит запуски в `iris-dvc`.
+
+## ДЗ №7. Model Registry и ONNX
+
+После экспериментов ДЗ №6 зарегистрируйте две лучшие модели из `iris-dvc`,
+затем экспортируйте применённую конфигурацию `seq-fast`.
+
+```powershell
+uv run --locked python -m mlops_basic.iris.registry
+uv run --locked dvc repro export_iris
+uv venv --python 3.12 artifacts/onnx-runtime-only
+uv pip install --python artifacts/onnx-runtime-only/Scripts/python.exe onnxruntime==1.32.0
+& artifacts/onnx-runtime-only/Scripts/python.exe -I src/mlops_basic/iris/inference.py artifacts/dvc/export/iris.onnx 5.1 3.5 1.4 0.2
+```
+
+В локальном Registry зарегистрированы версии 1 (`seq-base`, 90,00%)
+и 2 (`seq-fast`, 93,33% validation accuracy). Загрузки `models:/iris-mlp/2`
+и `models:/iris-mlp@champion` дали одинаковые предсказания.
+
+ONNX включает стандартизацию исходных признаков и поддерживает переменный
+размер батча. Для батчей 1, 4 и 30 максимальное расхождение логитов
+PyTorch и ONNX Runtime составило 9,54×10⁻⁷. Предсказанные классы совпали.
 
 ## Проверки
 

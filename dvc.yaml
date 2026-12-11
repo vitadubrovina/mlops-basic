@@ -62,3 +62,15 @@ stages:
       - artifacts/dvc/profile/trace.json
     metrics:
       - artifacts/dvc/profile/metrics.json
+  export_iris:
+    cmd: uv run --locked python -m mlops_basic.iris.export
+    deps:
+      - artifacts/dvc/train/checkpoint.pt
+      - src/mlops_basic/iris/export.py
+      - src/mlops_basic/iris/inference.py
+      - src/mlops_basic/iris/tracking.py
+      - src/mlops_basic/iris/model.py
+      - src/mlops_basic/iris/data.py
+      - uv.lock
+    outs:
+      - artifacts/dvc/export/iris.onnx

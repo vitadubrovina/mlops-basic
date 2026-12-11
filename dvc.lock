@@ -89,16 +89,16 @@ stages:
       size: 1441
     - path: src/mlops_basic/iris/tracking.py
       hash: md5
-      md5: 146a53d38ca0544422dd3976c5ea15c0
-      size: 8318
+      md5: 1ebf89858f6a3d826036f48cec04a91b
+      size: 8545
     - path: src/mlops_basic/iris/train.py
       hash: md5
       md5: 36606683c8e7c059cc614ef4bcfe48e9
       size: 4361
     - path: uv.lock
       hash: md5
-      md5: 2625e6d727e74d73946296daf23598f7
-      size: 282327
+      md5: 0d67b1247249aa5a19e9b025c161d088
+      size: 289585
     params:
       params.yaml:
         iris:
@@ -118,7 +118,7 @@ stages:
       size: 143
     - path: artifacts/dvc/train/run.json
       hash: md5
-      md5: caea3d4d89383f853de84097a1c7036c
+      md5: fe7b2d2cfeb19ab3738ea2dd6436b727
       size: 269
   profile_iris:
     cmd: uv run --locked python -m mlops_basic.iris.profile
@@ -152,3 +152,39 @@ stages:
       hash: md5
       md5: 1a2860362366bd27cf7e38a404f5e7f6
       size: 11528
+  export_iris:
+    cmd: uv run --locked python -m mlops_basic.iris.export
+    deps:
+    - path: artifacts/dvc/train/checkpoint.pt
+      hash: md5
+      md5: eeb25c57f768298c8807c3e46fa7a841
+      size: 3641
+    - path: src/mlops_basic/iris/data.py
+      hash: md5
+      md5: b4cebb90ef3046cc3fa24e7f5dde239b
+      size: 3054
+    - path: src/mlops_basic/iris/export.py
+      hash: md5
+      md5: df38f3d2348c9b45340dc1d2365fe948
+      size: 1991
+    - path: src/mlops_basic/iris/inference.py
+      hash: md5
+      md5: b47d3b9dbf1b38fd9a4afab5b298206d
+      size: 1113
+    - path: src/mlops_basic/iris/model.py
+      hash: md5
+      md5: 98250cb4dd8957c28af0b1d5c67a1d50
+      size: 1441
+    - path: src/mlops_basic/iris/tracking.py
+      hash: md5
+      md5: 1ebf89858f6a3d826036f48cec04a91b
+      size: 8545
+    - path: uv.lock
+      hash: md5
+      md5: 0d67b1247249aa5a19e9b025c161d088
+      size: 289585
+    outs:
+    - path: artifacts/dvc/export/iris.onnx
+      hash: md5
+      md5: 85653cda1d7f03c09c5831f380299806
+      size: 1413
