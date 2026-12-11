@@ -1,0 +1,3 @@
+FROM mlops-iris-inference:local
+COPY iris.onnx /opt/iris/iris.onnx
+ENV IRIS_MODEL_PATH=/opt/iris/iris.onnx
