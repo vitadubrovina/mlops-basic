@@ -129,7 +129,8 @@ def tracked_train(args: argparse.Namespace) -> None:
         info = mlflow.pytorch.log_model(
             StandardizedMLP(model, scaler).eval(),
             name="iris",
-            input_example=features[:1].numpy(),
+            input_example=features[:3].numpy(),
+            serialization_format="pickle",
             pip_requirements=[f"torch=={torch.__version__}", "cloudpickle"],
         )
         mlflow.set_tag("model_uri", info.model_uri)
@@ -202,7 +203,7 @@ def compare(experiment: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Сравнение моделей Iris через MLflow")
-    parser.add_argument("--experiment", default="iris-comparison")
+    parser.add_argument("--experiment", default="iris-validation")
     parser.add_argument("--name", default="baseline")
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--batch-size", type=int, default=16)
