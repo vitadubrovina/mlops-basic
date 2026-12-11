@@ -1,4 +1,4 @@
-# MLOps Basics — ДЗ №1–7
+# MLOps Basics — ДЗ №1–8
 
 - ДЗ №1. Публичный репозиторий с Python-проектом `mlops-basic`,
   структурой `src` и зависимостями, зафиксированными в `uv.lock`.
@@ -171,6 +171,33 @@ uv pip install --python artifacts/onnx-runtime-only/Scripts/python.exe onnxrunti
 ONNX включает стандартизацию исходных признаков и поддерживает переменный
 размер батча. Для батчей 1, 4 и 30 максимальное расхождение логитов
 PyTorch и ONNX Runtime составило 9,54×10⁻⁷. Предсказанные классы совпали.
+
+## ДЗ №8. Docker
+
+Соберите два образа и передайте ONNX через именованный том.
+В образе инференса используется только группа зависимостей `serve`.
+
+```powershell
+docker build --progress=plain -t mlops-iris-train:local -f Dockerfile.train .
+docker build --progress=plain -t mlops-iris-inference:local -f Dockerfile.inference .
+docker image inspect --format '{{.Size}}' mlops-iris-train:local mlops-iris-inference:local
+docker volume create mlops-iris-model
+docker run --rm -v mlops-iris-model:/models mlops-iris-train:local
+docker run --rm -p 127.0.0.1:8000:8000 -v mlops-iris-model:/models:ro mlops-iris-inference:local
+```
+
+В другом терминале проверьте готовность и предсказание.
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/health
+Invoke-RestMethod http://127.0.0.1:8000/predict -Method Post -ContentType application/json -Body '{"features":[5.1,3.5,1.4,0.2]}'
+```
+
+На Windows вне Docker проверена та же точка входа обучения. Test accuracy
+составила 96,67%, а максимальное расхождение ONNX и PyTorch — 1,91×10⁻⁶.
+В изолированном окружении `serve` HTTP-запросы вернули `ok` и классы
+0 и 2. Сборка, размеры образов и повторная сборка с кешем требуют
+запущенного Docker Engine.
 
 ## Проверки
 
