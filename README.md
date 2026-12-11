@@ -1,4 +1,4 @@
-# MLOps Basics — ДЗ №1–10
+# MLOps Basics — ДЗ №1–11
 
 - ДЗ №1. Публичный репозиторий с Python-проектом `mlops-basic`,
   структурой `src` и зависимостями, зафиксированными в `uv.lock`.
@@ -311,7 +311,79 @@ HTTP 200 и классы 0 и 2.
 удаляет ресурсы и данные самого кластера. Перед удалением сохраните нужные
 данные. Папка `artifacts/kind/storage` на хосте и тома Compose сохраняются.
 
+## ДЗ №11. ConfigMap, Secret и постоянный том
+
+Используйте тот же кластер и `KUBECONFIG`. Статический PV использует
+StorageClass `iris-local` и папку `artifacts/kind/storage` на хосте.
+InitContainer копирует модель v2 в PVC при первом запуске. FastAPI
+читает модель из тома и параметры из ConfigMap.
+
+```powershell
+docker build -f k8s/Dockerfile.config -t mlops-iris-kind:config .
+kind load docker-image mlops-iris-kind:config --name iris-lab
+kubectl apply -f k8s/config.yaml
+$bytes = [byte[]]::new(32)
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+$key = [Convert]::ToBase64String($bytes)
+$encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($key))
+@{apiVersion='v1'; kind='Secret'; metadata=@{name='iris-api'; namespace='iris-config'}; type='Opaque'; data=@{key=$encoded}} |
+    ConvertTo-Json -Compress -Depth 4 | kubectl create -f -
+Remove-Variable bytes,key,encoded
+kubectl apply -f k8s/configured-iris.yaml
+kubectl -n iris-config rollout status deployment/iris
+kubectl -n iris-config get pvc
+```
+
+Для HTTP-проверки запустите в одном терминале
+`kubectl -n iris-config port-forward svc/iris 18082:80`. В другом
+терминале с тем же kubeconfig выполните следующие команды.
+
+```powershell
+$encoded = kubectl -n iris-config get secret iris-api -o 'jsonpath={.data.key}'
+$key = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encoded))
+$url = 'http://127.0.0.1:18082/predict'
+$body = '{"features":[5.1,3.5,1.4,0.2]}'
+try { Invoke-WebRequest -UseBasicParsing $url -Method Post -ContentType application/json -Body $body }
+catch { [int]$_.Exception.Response.StatusCode }
+$answer = Invoke-WebRequest -UseBasicParsing $url -Method Post -ContentType application/json -Body $body -Headers @{'X-API-Key'=$key}
+$answer.Content
+$answer.Headers['X-Model-Version']
+Remove-Variable key,encoded
+```
+
+Сравните SHA-256 до и после замены Pod. Для проверки новой настройки
+перезапустите Deployment после изменения ConfigMap и заново откройте
+port-forward.
+
+```powershell
+kubectl -n iris-config exec deployment/iris -- sha256sum /models/iris.onnx
+kubectl -n iris-config delete pod (kubectl -n iris-config get pod -l app=iris -o jsonpath='{.items[0].metadata.name}')
+kubectl -n iris-config wait pod -l app=iris --for=condition=Ready
+kubectl -n iris-config exec deployment/iris -- sha256sum /models/iris.onnx
+kubectl -n iris-config create configmap iris-settings --from-literal=IRIS_MODEL_PATH=/models/iris.onnx --from-literal=IRIS_MODEL_VERSION=v2-configured --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n iris-config rollout restart deployment/iris
+kubectl -n iris-config rollout status deployment/iris
+kubectl -n iris-config scale deployment/iris --replicas=3
+kubectl -n iris-config wait pod -l app=iris --for=condition=Ready
+kubectl -n iris-config get pods
+kubectl -n iris-config get events --field-selector reason=FailedCreate
+kubectl -n iris-config scale deployment/iris --replicas=1
+```
+
+На рабочем кластере `/health` вернул HTTP 200, `/predict` без ключа и с
+неверным ключом вернул 401, с верным — 200. PVC перешёл в `Bound`.
+После замены Pod init-контейнер повторно использовал файл с SHA-256
+`44ee8d6b0403453c1343621863eab061e83bc4ced3c277ab3c1d61d1316d8d30`.
+Заголовок `X-Model-Version` изменился с `v2` на `v2-configured` после
+обновления ConfigMap. API-сервер применил значения LimitRange по умолчанию.
+При запросе трёх реплик квота допустила два готовых Pod, а ReplicaSet
+зарегистрировал `FailedCreate` из-за `iris-budget`. После проверки
+Deployment вернули к одной реплике.
+
 ## Проверки
+
+После ДЗ №11 прошли 59 тестов, Ruff, проверка форматирования и ty.
 
 ```bash
 uv run --locked pytest

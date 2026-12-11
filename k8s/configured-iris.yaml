@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iris
+  namespace: iris-config
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: iris
+  template:
+    metadata:
+      labels:
+        app: iris
+    spec:
+      initContainers:
+        - name: seed-model
+          image: mlops-iris-kind:v2
+          imagePullPolicy: Never
+          securityContext:
+            runAsUser: 0
+          command:
+            - python
+            - -c
+            - |
+              from pathlib import Path
+              from shutil import copyfile
+              target = Path("/models/iris.onnx")
+              if target.exists():
+                  print("Using existing model")
+              else:
+                  temporary = target.with_suffix(".tmp")
+                  copyfile("/opt/iris/iris.onnx", temporary)
+                  temporary.replace(target)
+                  print("Seeded model")
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: model
+              mountPath: /models
+      containers:
+        - name: inference
+          image: mlops-iris-kind:config
+          imagePullPolicy: Never
+          envFrom:
+            - configMapRef:
+                name: iris-settings
+          env:
+            - name: IRIS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: iris-api
+                  key: key
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: model
+              mountPath: /models
+              readOnly: true
+      volumes:
+        - name: model
+          persistentVolumeClaim:
+            claimName: iris-model
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: iris
+  namespace: iris-config
+spec:
+  type: ClusterIP
+  selector:
+    app: iris
+  ports:
+    - port: 80
+      targetPort: http

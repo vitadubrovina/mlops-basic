@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: iris-config
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: iris-settings
+  namespace: iris-config
+data:
+  IRIS_MODEL_PATH: /models/iris.onnx
+  IRIS_MODEL_VERSION: v2
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: iris-local
+provisioner: kubernetes.io/no-provisioner
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: iris-model
+spec:
+  capacity:
+    storage: 64Mi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: iris-local
+  local:
+    path: /var/local/iris
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [iris-lab-control-plane]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: iris-model
+  namespace: iris-config
+spec:
+  storageClassName: iris-local
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 64Mi
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: iris-budget
+  namespace: iris-config
+spec:
+  hard:
+    pods: "2"
+    requests.cpu: 200m
+    requests.memory: 128Mi
+    limits.cpu: "1"
+    limits.memory: 512Mi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: iris-defaults
+  namespace: iris-config
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 64Mi
+      default:
+        cpu: 500m
+        memory: 256Mi

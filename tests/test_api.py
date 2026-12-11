@@ -50,3 +50,23 @@ def test_health_and_prediction(
 @pytest.mark.parametrize("features", [[1, 2, 3], [1, 2, 3, "NaN"], [1, 2, 3, 1e40]])
 def test_prediction_rejects_invalid_features(api: TestClient, features: list) -> None:
     assert api.post("/predict", json={"features": features}).status_code == 422
+
+
+def test_configured_api_requires_key_and_reports_version(
+    monkeypatch: pytest.MonkeyPatch, exported_model: tuple[Path, list[float], int]
+) -> None:
+    path, features, expected = exported_model
+    monkeypatch.setenv("IRIS_MODEL_PATH", str(path))
+    monkeypatch.setenv("IRIS_MODEL_VERSION", "test-version")
+    monkeypatch.setenv("IRIS_API_KEY", "unit-test-key")
+    with TestClient(app) as client:
+        assert client.get("/health").status_code == 200
+        assert client.post("/predict", json={"features": features}).status_code == 401
+        result = client.post(
+            "/predict",
+            json={"features": features},
+            headers={"X-API-Key": "unit-test-key"},
+        )
+    assert result.status_code == 200
+    assert result.json() == {"class_id": expected}
+    assert result.headers["X-Model-Version"] == "test-version"
