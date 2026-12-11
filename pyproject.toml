@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "Homework for the MLOps Basics course"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "scikit-learn",
+    "torch",
+]
 
 [build-system]
 requires = ["uv_build==0.13.1"]
@@ -13,17 +16,27 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "dvc>=3.67.1",
+    "hypothesis>=6.173.0",
     "pytest",
+    "pytest-cov>=7.1.0",
     "ruff",
     "ty",
 ]
 
-[tool.ruff]
-target-version = "py312"
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
 
 [[tool.uv.index]]
 url = "https://pypi.org/simple"
 default = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.ruff]
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
@@ -33,3 +46,14 @@ python-version = "3.12"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "unit: отдельные функции и компоненты",
+    "property: свойства на сгенерированных данных",
+    "metamorphic: инварианты при преобразовании входов",
+    "integration: взаимодействие компонентов",
+    "smoke: быстрая проверка точки входа",
+    "e2e: обучение через CLI и проверка артефакта",
+]
+
+[tool.coverage.run]
+patch = ["subprocess"]
