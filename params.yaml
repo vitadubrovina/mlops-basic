@@ -1,0 +1,4 @@
+filter:
+  min_mass_g: 9
+summary:
+  decimal_places: 4

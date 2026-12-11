@@ -1,0 +1,76 @@
+schema: '2.0'
+stages:
+  filter:
+    cmd: python -m mlops_basic.chem_pipeline.filter --min-mass-g 9
+    deps:
+    - path: data/raw/solutions.csv
+      hash: md5
+      md5: 47bc160e7c1d12a3d5017fa0b10d0611
+      size: 112
+    - path: src/mlops_basic/chem_pipeline/csv_io.py
+      hash: md5
+      md5: fc65c690641705fa4a98bfca723152e1
+      size: 722
+    - path: src/mlops_basic/chem_pipeline/filter.py
+      hash: md5
+      md5: 51b8e907518fe1c8a1887c53e25590e5
+      size: 787
+    params:
+      params.yaml:
+        filter.min_mass_g: 9
+    outs:
+    - path: data/processed/filtered.csv
+      hash: md5
+      md5: 11436ca13f06ce6f62bba0520682fb4e
+      size: 96
+  calculate:
+    cmd: python -m mlops_basic.chem_pipeline.calculate
+    deps:
+    - path: data/processed/filtered.csv
+      hash: md5
+      md5: 11436ca13f06ce6f62bba0520682fb4e
+      size: 96
+    - path: src/mlops_basic/amount_of_substance.py
+      hash: md5
+      md5: 43f82a5bec7612d77e7272c27ff0da8e
+      size: 1262
+    - path: src/mlops_basic/chem_pipeline/calculate.py
+      hash: md5
+      md5: 241ef226cc843a53c3dd229d3bd0b971
+      size: 782
+    - path: src/mlops_basic/chem_pipeline/csv_io.py
+      hash: md5
+      md5: fc65c690641705fa4a98bfca723152e1
+      size: 722
+    - path: src/mlops_basic/molar_concentration.py
+      hash: md5
+      md5: 88063b6b22dc49ff9e072b8367550593
+      size: 1216
+    outs:
+    - path: data/processed/calculated.csv
+      hash: md5
+      md5: 5943e5fed6f65ae2e1bd8ce3d02bd468
+      size: 209
+  summarize:
+    cmd: python -m mlops_basic.chem_pipeline.summarize --decimal-places 4
+    deps:
+    - path: data/processed/calculated.csv
+      hash: md5
+      md5: 5943e5fed6f65ae2e1bd8ce3d02bd468
+      size: 209
+    - path: src/mlops_basic/chem_pipeline/csv_io.py
+      hash: md5
+      md5: fc65c690641705fa4a98bfca723152e1
+      size: 722
+    - path: src/mlops_basic/chem_pipeline/summarize.py
+      hash: md5
+      md5: a39e5f13b2e70bda9babf24a21ada9a6
+      size: 1260
+    params:
+      params.yaml:
+        summary.decimal_places: 4
+    outs:
+    - path: metrics/chemistry.json
+      hash: md5
+      md5: 71428f2ac5b8ddb10b838bb50e7798ad
+      size: 92

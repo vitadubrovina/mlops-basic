@@ -1,0 +1,5 @@
+# DVC checksums must match on Windows and Unix.
+src/mlops_basic/amount_of_substance.py text eol=lf
+src/mlops_basic/molar_concentration.py text eol=lf
+src/mlops_basic/chem_pipeline/*.py text eol=lf
+metrics/chemistry.json text eol=lf
